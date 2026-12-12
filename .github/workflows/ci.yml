@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build (release and sanitizers)
+        env:
+          CXX: ${{ matrix.compiler }}
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DCFGDIFF_SANITIZE=ON
+          cmake --build build -j
+          cmake --build build-asan -j
+      - name: Tests under ASan + UBSan
+        run: ./build-asan/cfgdiff-tests
+      - name: Patch diff of the example (stripped)
+        run: ./build/cfgdiff --no-names build/fixtures/server_v1.stripped build/fixtures/server_v2.stripped --diff-top 1
+      - name: Real-world accuracy on Lua 5.4.6 -> 5.4.7 (stripped)
+        run: tools/eval_lua.sh build/cfgdiff-eval 5.4.6 5.4.7 99 98

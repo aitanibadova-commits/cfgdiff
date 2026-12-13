@@ -13,22 +13,22 @@ namespace {
 const std::string kFix = CFGDIFF_FIXTURES;
 
 // Name of the function at the same address in the unstripped build (ground truth).
-std::string truth(const x64dis::ElfFile& elf, const FunctionInfo& f) {
+std::string truth(const x64dis::Image& elf, const FunctionInfo& f) {
     auto s = elf.function_at(f.addr);
     return s ? s->name.substr(0, s->name.find('.')) : std::string();   // drop GCC clone suffixes
 }
 
 struct Fixture {
-    Program a = Program::load(kFix + "/server_v1.stripped");
-    Program b = Program::load(kFix + "/server_v2.stripped");
-    x64dis::ElfFile ta = x64dis::ElfFile::load(kFix + "/server_v1");
-    x64dis::ElfFile tb = x64dis::ElfFile::load(kFix + "/server_v2");
-    DiffResult r;
-    Fixture() {
+    explicit Fixture(const std::string& ext = "")
+        : a(Program::load(kFix + "/server_v1.stripped" + ext)), b(Program::load(kFix + "/server_v2.stripped" + ext)),
+          ta(x64dis::Image::load(kFix + "/server_v1" + ext)), tb(x64dis::Image::load(kFix + "/server_v2" + ext)) {
         MatchOptions o;
         o.use_names = false;
         r = match(a, b, o);
     }
+    Program a, b;
+    x64dis::Image ta, tb;
+    DiffResult r;
     const Match* find(const std::string& name) const {
         for (const auto& m : r.matches)
             if (truth(ta, a.functions[m.primary]) == name) return &m;
@@ -132,3 +132,23 @@ TEST(features_ignore_addresses) {
     CHECK_EQ(x.exact_hash, y.exact_hash);
     CHECK_EQ(x.md_index, y.md_index);
 }
+
+#ifdef CFGDIFF_PE
+// The same patch diff on Windows executables built with MinGW-w64 and stripped.
+TEST(stripped_pe_patch_diff) {
+    Fixture f(".exe");
+    const Match* m = f.find("parse_header");
+    CHECK(m != nullptr);
+    if (!m) return;
+    CHECK_EQ(truth(f.tb, f.b.functions[m->secondary]), std::string("parse_header"));
+    CHECK(!m->identical);
+    for (const char* same : {"hash_path", "route", "log_request"}) {
+        const Match* s = f.find(same);
+        CHECK(s && s->identical);
+    }
+    for (const auto& mm : f.r.matches) {
+        const std::string x = truth(f.ta, f.a.functions[mm.primary]), y = truth(f.tb, f.b.functions[mm.secondary]);
+        if (!x.empty() && !y.empty()) CHECK_EQ(x, y);
+    }
+}
+#endif

@@ -2,7 +2,7 @@
 
 # cfgdiff
 
-**Structural binary diffing for x86-64 ELF: match the functions of two builds and show what changed, even when both are stripped.**
+**Structural binary diffing for x86-64 ELF and Windows PE: match the functions of two builds and show what changed, even when both are stripped.**
 
 The main use is patch diffing: given the binary before and after a security update, find the
 fixed function and the instructions the fix added.
@@ -26,6 +26,7 @@ are the ground truth for every pair. [`tools/eval_lua.sh`](tools/eval_lua.sh) re
 | Old → new (stripped, `-O2`) | Functions | Precision | Recall |
 |---|---:|---:|---:|
 | Lua 5.4.6 → 5.4.7 | 699 / 698 | **99.85%** | **99.41%** |
+| Lua 5.4.6 → 5.4.7, **Windows PE** (MinGW-w64, stripped .exe) | 831 / 830 | **99.63%** | **99.75%** |
 | Lua 5.4.4 → 5.4.6 | 696 / 699 | **99.70%** | **99.12%** |
 | Lua 5.4.0 → 5.4.6 (two years of changes) | 680 / 699 | 98.25% | 93.89% |
 | Lua 5.4.6 `-O2` → same source `-O3` | 699 / 639 | 96.50% | 80.91% |
@@ -141,6 +142,7 @@ cfgdiff-eval old.stripped new.stripped old new   # score matching against symbol
 cmake -S . -B build && cmake --build build -j    # fetches x64dis v1.0.0
 ./build/cfgdiff-tests                            # builds and diffs the example programs
 tools/eval_lua.sh build/cfgdiff-eval             # the real-world benchmark
+tools/eval_lua.sh build/cfgdiff-eval 5.4.6 5.4.7 99 98 windows   # same, as stripped .exe files
 ```
 
 The tests compile both example versions with the system C compiler and check the following on
@@ -153,8 +155,8 @@ the stripped builds:
 
 ## Limitations
 
-- **x86-64 ELF only**, through x64dis. The analysis covers the code x64dis can discover: symbols,
-  `.eh_frame` and direct calls.
+- **x86-64 only** (ELF and PE32+), through x64dis. The analysis covers the code x64dis can discover:
+  symbols, `.eh_frame` / `.pdata` and direct calls.
 - **Heavy inlining changes cannot be recovered fully.** When a function is inlined into its
   callers in one build and not in the other, the function only exists on one side.
 - **Function pairs only.** Basic blocks are compared inside a matched pair through the

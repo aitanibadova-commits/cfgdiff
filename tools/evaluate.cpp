@@ -21,10 +21,10 @@ int main(int argc, char** argv) {
     }
     const Program a = Program::load(argv[1]);
     const Program b = Program::load(argv[2]);
-    const auto ea = x64dis::ElfFile::load(argv[3]);
-    const auto eb = x64dis::ElfFile::load(argv[4]);
+    const auto ea = x64dis::Image::load(argv[3]);
+    const auto eb = x64dis::Image::load(argv[4]);
 
-    auto truth = [](const Program& p, const x64dis::ElfFile& e) {
+    auto truth = [](const Program& p, const x64dis::Image& e) {
         std::map<std::size_t, std::string> names;
         std::map<std::string, int> count;
         for (std::size_t i = 0; i < p.functions.size(); ++i)

@@ -13,6 +13,8 @@ jobs:
         compiler: [g++, clang++]
     steps:
       - uses: actions/checkout@v5
+      - name: Install MinGW-w64 (Windows PE fixtures)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mingw-w64
       - name: Build (release and sanitizers)
         env:
           CXX: ${{ matrix.compiler }}
@@ -27,3 +29,5 @@ jobs:
         run: ./build/cfgdiff --no-names build/fixtures/server_v1.stripped build/fixtures/server_v2.stripped --diff-top 1
       - name: Real-world accuracy on Lua 5.4.6 -> 5.4.7 (stripped)
         run: tools/eval_lua.sh build/cfgdiff-eval 5.4.6 5.4.7 99 98
+      - name: Real-world accuracy on Windows builds of Lua (stripped .exe)
+        run: tools/eval_lua.sh build/cfgdiff-eval 5.4.6 5.4.7 99 98 windows

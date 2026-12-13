@@ -196,10 +196,12 @@ void compute_features(FunctionInfo& f, const Program& prog) {
             mn.push_back(static_cast<std::uint32_t>(fnv(insn.mnemonic)));
             for (int k = 0; k < insn.op_count; ++k) {
                 const auto& o = insn.ops[k];
-                if (o.kind == OpKind::Rel && insn.flow == x64dis::Flow::Call) {
-                    if (auto sym = prog.elf->function_at(o.target); sym && sym->name.ends_with("@plt"))
-                        f.imports.insert(sym->name.substr(0, sym->name.size() - 4));
-                }
+                // imported functions: direct calls to PLT / jmp stubs, or calls through an IAT slot
+                const bool call_import = insn.flow == x64dis::Flow::Call &&
+                                         (o.kind == OpKind::Rel || (o.kind == OpKind::Mem && o.mem.base.cls == RegClass::Rip));
+                if (call_import)
+                    if (auto sym = prog.elf->function_at(o.target); sym && x64dis::Image::is_import(sym->name))
+                        f.imports.insert(x64dis::Image::import_name(sym->name));
                 if (o.kind == OpKind::Mem && o.mem.base.cls == RegClass::Rip)
                     if (auto str = prog.elf->string_at(o.target, 120)) f.strings.insert(*str);
                 if (o.kind == OpKind::Imm && !is_flow_end(insn)) {
@@ -227,12 +229,13 @@ void compute_features(FunctionInfo& f, const Program& prog) {
 Program Program::load(const std::string& path) {
     Program p;
     p.path = path;
-    p.elf = std::make_unique<x64dis::ElfFile>(x64dis::ElfFile::load(path));
+    p.elf = std::make_unique<x64dis::Image>(x64dis::Image::load(path));
     auto cfgs = x64dis::discover_functions(*p.elf);
     for (auto& fn : cfgs) {
         if (fn.blocks.empty()) continue;
         // PLT stubs are import trampolines, not functions of the program
         if (const auto* sec = p.elf->section_at(fn.entry); sec && sec->name.starts_with(".plt")) continue;
+        if (auto sym = p.elf->function_at(fn.entry); sym && x64dis::Image::is_import(sym->name)) continue;   // PE jmp stubs
         FunctionInfo f;
         f.addr = fn.entry;
         auto sym = p.elf->function_at(fn.entry);

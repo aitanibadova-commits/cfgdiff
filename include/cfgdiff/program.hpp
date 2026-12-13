@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "x64dis/cfg.hpp"
-#include "x64dis/elf.hpp"
+#include "x64dis/image.hpp"
 
 namespace cfgdiff {
 
@@ -38,7 +38,7 @@ struct FunctionInfo {
 
 struct Program {
     std::string path;
-    std::unique_ptr<x64dis::ElfFile> elf;
+    std::unique_ptr<x64dis::Image> elf;   // ELF or PE
     std::vector<FunctionInfo> functions;
     std::map<std::uint64_t, std::size_t> by_addr;
 

@@ -12,6 +12,8 @@ fixed function and the instructions the fix added.
 ![built on](https://img.shields.io/badge/built%20on-x64dis-6f42c1)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 
+<img src="docs/demo.gif" width="820" alt="cfgdiff matching functions between two builds and showing the patched function">
+
 </div>
 
 ---
